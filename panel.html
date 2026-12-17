@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de la moderadora</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1115;color:#f4f5f7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:1200px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:clamp(22px,4vw,40px)}h2{margin:0 0 8px;font-size:clamp(16px,2.4vw,24px)}.mut{color:#9aa0ab}
+.card{background:#1a1d24;border-radius:18px;padding:16px}
+.row{display:flex;gap:14px;flex-wrap:wrap}.row>.card{flex:1;min-width:260px}
+button{font:inherit;border:0;border-radius:12px;padding:10px 16px;background:#2b2f38;color:#f4f5f7;cursor:pointer;font-weight:600}
+button.p{background:#e30613}button.on{outline:3px solid #f4f5f7}
+input{font:inherit;padding:12px;border-radius:12px;border:2px solid #2b2f38;background:#12151a;color:#f4f5f7}
+.qr{background:#fff;padding:12px;border-radius:12px;display:inline-block;color:#000}
+.qi{border-left:6px solid #3a3f4b;padding:10px 12px;margin:8px 0;background:#12151a;border-radius:10px}.qi.used{opacity:.5}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;background:#2b2f38;margin-right:6px}
+#ov{position:fixed;inset:0;background:#0f1115;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:22px;padding:28px;z-index:9}
+#ov .qt{font-size:clamp(26px,5.2vw,64px);line-height:1.25;max-width:1100px;font-weight:700}
+.note{background:#2a1f08;border-radius:12px;padding:10px 14px;color:#f5a524}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// API en Netlify Functions; el QR apunta a la página de votación de este mismo sitio
+var API="/api";
+var SITE=location.origin+"/";
+var NAMES=["A favor","En contra","Indeciso"],COL=["#2fb67c","#e5484d","#f5a524"];
+var TO={any:"Para cualquier equipo",f:"Para el equipo a favor",c:"Para el equipo en contra"};
+var key=sessionStorage.getItem("key")||"",d=null,ph="i",armed=null,err="",sig="";
+var app=document.getElementById("app");
+function h(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function btn(x,c,f){var b=h("button",c,x);b.onclick=f;return b}
+function admin(o){o.action="admin";o.key=key;return fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(o)}).then(poll)}
+function poll(){return fetch(API+"?key="+encodeURIComponent(key)).then(function(r){return r.json()}).then(function(x){
+  if(!x.admin){err=key?"Clave incorrecta.":"";d=null}else{err="";d=x}
+  var s=JSON.stringify(x);if(s!==sig||err){sig=s;render()}}).catch(function(){err="Sin conexión con el servidor.";render()})}
+function donut(c,title){
+  var t=c[0]+c[1]+c[2],NS="http://www.w3.org/2000/svg",box=h("div");box.style.cssText="flex:1;min-width:240px;text-align:center";
+  box.appendChild(h("h2",null,title));
+  var s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 42 42");s.style.width="min(100%,320px)";
+  function ring(col,dash,off){var e=document.createElementNS(NS,"circle");e.setAttribute("cx",21);e.setAttribute("cy",21);e.setAttribute("r",15.915);e.setAttribute("fill","none");e.setAttribute("stroke-width",7);e.setAttribute("stroke",col);if(dash!=null){e.setAttribute("stroke-dasharray",dash+" "+(100-dash));e.setAttribute("stroke-dashoffset",off)}s.appendChild(e)}
+  ring("#2b2f38");var cum=0;
+  for(var j=0;j<3;j++){if(!t)break;var p=c[j]/t*100;if(!p)continue;ring(COL[j],p,25-cum);cum+=p}
+  var tx=document.createElementNS(NS,"text");tx.setAttribute("x",21);tx.setAttribute("y",23.5);tx.setAttribute("text-anchor","middle");tx.setAttribute("font-size",8);tx.setAttribute("font-weight",800);tx.setAttribute("fill","#f4f5f7");tx.textContent=String(t);s.appendChild(tx);
+  box.appendChild(s);
+  for(var k=0;k<3;k++){var l=h("div",null,NAMES[k]+": "+c[k]+(t?" ("+Math.round(c[k]/t*100)+"%)":""));l.style.color=COL[k];l.style.fontWeight="700";box.appendChild(l)}
+  return box}
+function login(){
+  app.textContent="";app.appendChild(h("h1",null,"Panel de la moderadora"));
+  var c=h("div","card"),i=document.createElement("input");i.type="password";i.placeholder="Clave";
+  c.appendChild(i);c.appendChild(btn("Entrar","p",function(){key=i.value;sessionStorage.setItem("key",key);poll()}));
+  if(err)c.appendChild(h("div","note",err));app.appendChild(c)}
+function render(){
+  if(!d){login();return}
+  app.textContent="";var ended=d.qdone||d.phase==="f"||ph==="f";
+  var top=h("div","row");top.style.alignItems="center";
+  var ti=h("div");ti.appendChild(h("h1",null,"¿Jugar a ser Dios?"));ti.appendChild(h("div","mut","Panel de la moderadora · Escanea para votar"));top.appendChild(ti);
+  var cs=h("div","row");cs.style.flex="0 0 auto";
+  [["i","Abrir encuesta inicial"],["f","Abrir encuesta final"]].forEach(function(x){cs.appendChild(btn(x[1],d.phase===x[0]?"p on":"p",function(){ph=x[0];admin({op:"phase",phase:x[0]})}))});
+  cs.appendChild(btn("Cerrar votación",d.phase==="closed"?"on":"",function(){admin({op:"phase",phase:"closed"})}));
+  top.appendChild(cs);app.appendChild(top);
+  var row=h("div","row"),qc=h("div","card");qc.style.cssText="flex:0 0 280px;text-align:center";
+  qc.appendChild(h("h2",null,"Escanea aquí"));var q=h("div","qr");qc.appendChild(q);
+  if(window.QRCode&&SITE.indexOf("http")===0)new QRCode(q,{text:SITE,width:220,height:220});else q.textContent="Falta la URL del sitio";
+  var u=h("div",null,SITE.replace(/^https?:\/\//,"").replace(/\/$/,""));u.style.cssText="font-weight:700;margin:6px 0;word-break:break-all";qc.appendChild(u);
+  qc.appendChild(h("div","mut",d.phase==="closed"?"Votación cerrada":d.phase==="i"?"Votando: encuesta inicial":"Votando: encuesta final"));
+  row.appendChild(qc);
+  var rc=h("div","card");rc.style.flex="2";rc.appendChild(h("h2",null,"Resultados en vivo"));
+  var sel=h("div","row");sel.style.marginBottom="8px";
+  [["i","Inicial"],["f","Final (con comparación)"]].forEach(function(x){sel.appendChild(btn(x[1],ph===x[0]?"on":"",function(){ph=x[0];render()}))});
+  sel.appendChild(btn(armed===ph?"¿Seguro? Toca otra vez":"Reiniciar esta ronda",armed===ph?"p":"",function(){if(armed!==ph){armed=ph;render();return}armed=null;admin({op:"reset",phase:ph})}));
+  rc.appendChild(sel);var dr=h("div","row");
+  if(ph==="f"){dr.appendChild(donut(d.counts.i,"Inicio"));dr.appendChild(donut(d.counts.f,"Final"))}else dr.appendChild(donut(d.counts.i,"Encuesta inicial"));
+  rc.appendChild(dr);row.appendChild(rc);app.appendChild(row);
+  if(!ended){
+    var qd=h("div","card");qd.appendChild(h("h2",null,"Preguntas del público ("+d.questions.length+")"));
+    if(d.questions.length)qd.appendChild(btn(armed==="q"?"¿Borrar todas? Toca otra vez":"Borrar todas las preguntas",armed==="q"?"p":"",function(){if(armed!=="q"){armed="q";render();return}armed=null;admin({op:"clearQuestions"})}));
+    if(!d.questions.length)qd.appendChild(h("div","mut","Aún no llegan preguntas."));
+    d.questions.forEach(function(x){
+      var e=h("div","qi"+(x.used?" used":""));e.appendChild(h("span","tag",TO[x.to]||TO.any));if(x.used)e.appendChild(h("span","tag","Ya usada"));
+      e.appendChild(h("div",null,x.text));var a=h("div");a.style.marginTop="8px";
+      a.appendChild(btn("Proyectar","p",function(){admin({op:"project",text:x.text,to:x.to}).then(function(){return admin({op:"used",id:x.id})})}));
+      e.appendChild(a);qd.appendChild(e)});
+    app.appendChild(qd)}
+  if(d.shown&&!d.qdone){
+    var o=h("div");o.id="ov";o.appendChild(h("div","mut","Pregunta del público · "+(TO[d.to]||TO.any)));o.appendChild(h("div","qt",d.shown));
+    o.appendChild(btn("Quitar de pantalla","p",function(){admin({op:"hide"})}));app.appendChild(o)}}
+poll();setInterval(poll,2500);
+</script>
+</body>
+</html>
