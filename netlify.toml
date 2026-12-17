@@ -1,0 +1,7 @@
+[build]
+  publish = "public"
+
+[[redirects]]
+  from = "/panel"
+  to = "/panel.html"
+  status = 200

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debate: ¿Jugar a ser Dios?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1115;color:#f4f5f7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:560px;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:26px}h2{margin:0 0 8px;font-size:19px}.mut{color:#9aa0ab}
+.card{background:#1a1d24;border-radius:18px;padding:16px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:#e30613;color:#fff;cursor:pointer;font-weight:700}
+.vb{display:block;width:100%;margin:8px 0;padding:18px;font-size:21px}
+.vf{background:#2fb67c;color:#04130c}.vc{background:#e5484d}.vi{background:#f5a524;color:#201400}.on{outline:4px solid #fff}
+button:disabled{opacity:.35;cursor:not-allowed}
+textarea,select{width:100%;font:inherit;padding:12px;border-radius:12px;border:2px solid #2b2f38;background:#12151a;color:#f4f5f7;margin:6px 0}
+.note{background:#2a1f08;border-radius:12px;padding:10px 14px;color:#f5a524}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// API en Netlify Functions (mismo dominio)
+var API="/api";
+var NAMES=["A favor","En contra","Indeciso"],CL=["vf","vc","vi"];
+var TO={any:"Para cualquier equipo",f:"Para el equipo a favor",c:"Para el equipo en contra"};
+var vid=localStorage.getItem("vid");if(!vid){vid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("vid",vid)}
+var mine={},sent=false,draft="",to="any",msg="",st={phase:"closed",qdone:0},last="";
+try{mine=JSON.parse(localStorage.getItem("mine")||"{}");sent=localStorage.getItem("sent")==="1"}catch(e){}
+var app=document.getElementById("app");
+function h(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function btn(x,c,f){var b=h("button",c,x);b.onclick=f;return b}
+function post(o){return fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(o)}).then(function(r){return r.json()})}
+function vote(p,j){post({action:"vote",vid:vid,phase:p,choice:j}).then(function(r){if(r.error){msg="La votación está cerrada."}else{mine[p]=j;msg="";localStorage.setItem("mine",JSON.stringify(mine))}last="";render()}).catch(function(){msg="No se pudo enviar. Revisa tu internet e intenta otra vez.";last="";render()})}
+function ask(){var t=draft.trim();if(!t)return;post({action:"question",vid:vid,text:t,to:to}).then(function(r){if(r.error){msg="Ya no se reciben preguntas."}else{sent=true;msg="";localStorage.setItem("sent","1")}last="";render()}).catch(function(){msg="No se pudo enviar. Intenta otra vez.";last="";render()})}
+function render(){
+  var p=st.phase,showQ=!st.qdone&&p!=="f";
+  var key=[p,st.qdone,mine[p],sent,msg].join("|");if(key===last)return;last=key;
+  app.textContent="";
+  app.appendChild(h("h1",null,"¿Jugar a ser Dios?"));
+  app.appendChild(h("div","mut","¿Debe la ciencia diseñar seres humanos desde antes de nacer?"));
+  if(msg)app.appendChild(h("div","note",msg));
+  var c=h("div","card");
+  if(p==="i"||p==="f"){
+    c.appendChild(h("h2",null,p==="i"?"Antes del debate: ¿cuál es tu postura?":"Después del debate: ¿cambió tu postura?"));
+    [0,1,2].forEach(function(j){c.appendChild(btn(NAMES[j],"vb "+CL[j]+(mine[p]===j?" on":""),function(){vote(p,j)}))});
+    if(mine[p]!=null)c.appendChild(h("div","mut","Voto registrado: "+NAMES[mine[p]]+". Puedes cambiarlo mientras esté abierta."));
+  }else{
+    c.appendChild(h("h2",null,"La votación está cerrada por ahora"));
+    c.appendChild(h("div","mut","Los botones se activan cuando la moderadora abra la encuesta desde su panel."));
+    [0,1,2].forEach(function(j){var b=btn(NAMES[j],"vb "+CL[j],null);b.disabled=true;c.appendChild(b)})}
+  app.appendChild(c);
+  if(showQ){
+    var q=h("div","card");q.appendChild(h("h2",null,"Envía tu pregunta"));
+    if(sent){q.appendChild(h("div",null,"¡Gracias! Tu pregunta llegó al panel de la moderadora, que elegirá cuáles proyectar en pantalla."));q.appendChild(btn("Enviar otra (reemplaza la anterior)","",function(){sent=false;localStorage.setItem("sent","0");last="";render()}))}
+    else{
+      q.appendChild(h("div","mut","Tu pregunta llega a la moderadora, que elige cuáles proyectar. Que sea concreta y bien formulada. Máximo 280 caracteres."));
+      var t=document.createElement("textarea");t.rows=4;t.maxLength=280;t.value=draft;t.placeholder="Escribe tu pregunta aquí";t.oninput=function(){draft=t.value};q.appendChild(t);
+      var s=document.createElement("select");Object.keys(TO).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=TO[k];if(k===to)o.selected=true;s.appendChild(o)});s.onchange=function(){to=s.value};q.appendChild(s);
+      q.appendChild(btn("Enviar pregunta","",ask))}
+    app.appendChild(q)}
+  var ft=h("a","mut","Panel de la moderadora");ft.href="/panel";ft.style.cssText="text-align:center;font-size:13px;margin-top:20px";app.appendChild(ft)}
+function poll(){fetch(API).then(function(r){return r.json()}).then(function(d){st=d;render()}).catch(function(){})}
+render();poll();setInterval(poll,3000);
+</script>
+</body>
+</html>
